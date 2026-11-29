@@ -36,8 +36,9 @@ autoinstall:
         printf '[client]\naccount_name = %s\nregistration_key = %s\ncomputer_title = %s\ninclude_manager_plugins = ScriptExecution\nscript_users = root,landscape\n' \
           '${LANDSCAPE_ACCOUNT}' '${LANDSCAPE_KEY}' "$hn" > /target/etc/landscape/client.conf
       )
-      chown root:root /target/etc/landscape/client.conf
-      chmod 600 /target/etc/landscape/client.conf
+      # el cliente corre como usuario landscape (lo crea el paquete) y tiene que leerla
+      curtin in-target -- chown root:landscape /etc/landscape/client.conf
+      chmod 640 /target/etc/landscape/client.conf
       printf 'RUN=1\n' > /target/etc/default/landscape-client
     - curtin in-target -- systemctl enable landscape-client
     # landscape-client 24.x no arranca si el equipo no esta registrado

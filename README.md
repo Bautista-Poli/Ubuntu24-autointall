@@ -59,4 +59,6 @@ pendrive hay que guardarlo o borrarlo después de usarlo.
 En el equipo instalado, el servicio `limpiar-autoinstall` borra en el primer
 arranque la copia del autoinstall que deja el instalador en
 `/var/log/installer/autoinstall-user-data`. La clave de Landscape queda en
-`/etc/landscape/client.conf`, legible solo por root.
+`/etc/landscape/client.conf` (permisos 640, `root:landscape`): legible solo
+por root y por el grupo `landscape`, que necesita el cliente para leer la
+configuración.
