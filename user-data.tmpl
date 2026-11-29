@@ -13,22 +13,47 @@ autoinstall:
       password: "${LUKS_PASSPHRASE}"
   packages:
     - landscape-client
-  user-data:                 # cloud-init, corre en el primer arranque
-    runcmd:
-      - |
-        serial=$(tr '[:upper:]' '[:lower:]' < /sys/class/dmi/id/product_serial | tr -cd 'a-z0-9-')
-        if [ -n "$serial" ]; then
-          hn="nb-$serial"
-          hostnamectl set-hostname "$hn"
-          sed -i "s/^127\.0\.1\.1.*/127.0.1.1 $hn/" /etc/hosts
-        else
-          hn=$(hostname)
-        fi
-        pro attach '${PRO_TOKEN}'
-        landscape-config --silent \
-          --account-name='${LANDSCAPE_ACCOUNT}' \
-          --registration-key='${LANDSCAPE_KEY}' \
-          --computer-title="$hn" \
-          --include-manager-plugins=ScriptExecution \
-          --script-users=root,landscape
-        rm -f /var/log/installer/autoinstall-user-data
+  late-commands:             # corren al final de la instalacion, disco en /target
+    # Hostname nb-<serie> y configuracion de Landscape (se registra cuando haya red)
+    - |
+      set -e
+      serial=$(tr '[:upper:]' '[:lower:]' 2>/dev/null < /sys/class/dmi/id/product_serial | tr -cd 'a-z0-9-')
+      hn='${SRV_HOSTNAME}'
+      if [ -n "$serial" ]; then
+        hn=$(printf 'nb-%s' "$serial" | cut -c1-63 | sed 's/-*$//')
+      fi
+      printf '%s\n' "$hn" > /target/etc/hostname
+      if grep -q '^127\.0\.1\.1' /target/etc/hosts; then
+        sed -i "s/^127\.0\.1\.1.*/127.0.1.1 $hn/" /target/etc/hosts
+      else
+        printf '127.0.1.1 %s\n' "$hn" >> /target/etc/hosts
+      fi
+      mkdir -p /target/etc/cloud/cloud.cfg.d
+      printf 'preserve_hostname: true\n' > /target/etc/cloud/cloud.cfg.d/99-zz-preserve-hostname.cfg
+      mkdir -p /target/etc/landscape
+      (
+        umask 077
+        printf '[client]\naccount_name = %s\nregistration_key = %s\ncomputer_title = %s\ninclude_manager_plugins = ScriptExecution\nscript_users = root,landscape\n' \
+          '${LANDSCAPE_ACCOUNT}' '${LANDSCAPE_KEY}' "$hn" > /target/etc/landscape/client.conf
+      )
+      chown root:root /target/etc/landscape/client.conf
+      chmod 600 /target/etc/landscape/client.conf
+      printf 'RUN=1\n' > /target/etc/default/landscape-client
+    - curtin in-target -- systemctl enable landscape-client
+    # En el primer arranque borra la copia del autoinstall (tiene la passphrase LUKS)
+    # y se deshabilita. No contiene secretos.
+    - |
+      set -e
+      printf '%s\n' \
+        '[Unit]' \
+        'Description=Borrar copia del autoinstall con secretos' \
+        '' \
+        '[Service]' \
+        'Type=oneshot' \
+        'ExecStart=/bin/rm -f /var/log/installer/autoinstall-user-data' \
+        'ExecStartPost=/bin/systemctl disable limpiar-autoinstall.service' \
+        '' \
+        '[Install]' \
+        'WantedBy=multi-user.target' \
+        > /target/etc/systemd/system/limpiar-autoinstall.service
+      curtin in-target -- systemctl enable limpiar-autoinstall.service

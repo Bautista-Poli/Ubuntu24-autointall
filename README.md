@@ -1,8 +1,10 @@
 # Autoinstall Ubuntu 24.04 Desktop (notebooks)
 
 Instalación desatendida desde pendrive: usuario `allaria`, disco cifrado
-(LVM + LUKS), Ubuntu Pro y registro en Landscape SaaS. En el primer arranque
-el equipo pasa a llamarse `nb-<número de serie>`.
+(LVM + LUKS) y cliente de Landscape SaaS ya configurado. Todo se deja listo
+durante la instalación, así que no hace falta red en el primer arranque:
+el equipo queda como `nb-<número de serie>` y se registra solo en Landscape
+apenas tenga conexión (cable o WiFi).
 
 ## Pasos
 
@@ -23,17 +25,27 @@ el equipo pasa a llamarse `nb-<número de serie>`.
 5. Copiar `build/autoinstall.yaml` a la raíz del pendrive.
 6. Bootear la notebook desde el pendrive (en ASUS, con `Esc`) y elegir la
    instalación automatizada.
-7. Dejar la notebook con red por cable en el primer arranque: ahí se ejecutan
-   `pro attach` y el registro en Landscape, una sola vez.
-8. Después del primer arranque, cambiar la passphrase LUKS. La partición
+7. Después del primer arranque, cambiar la passphrase LUKS. La partición
    cifrada es la que `lsblk -f` muestra como `crypto_LUKS`:
 
    ```bash
    sudo cryptsetup luksChangeKey /dev/nvme0n1p3
    ```
 
+8. Cuando el equipo aparezca en Landscape, aceptarlo si hace falta y correr
+   `pro attach` desde Landscape como script (usuario `root`):
+
+   ```bash
+   pro attach TOKEN_DE_UBUNTU_PRO
+   ```
+
 ## Secretos
 
-`.env`, `build/` y el pendrive contienen la passphrase LUKS, la clave de
-Landscape y el token de Ubuntu Pro en texto plano. `.env` y `build/` no se
-commitean; el pendrive hay que guardarlo o borrarlo después de usarlo.
+`.env`, `build/` y el pendrive contienen la passphrase LUKS y la clave de
+registro de Landscape en texto plano. `.env` y `build/` no se commitean; el
+pendrive hay que guardarlo o borrarlo después de usarlo.
+
+En el equipo instalado, el servicio `limpiar-autoinstall` borra en el primer
+arranque la copia del autoinstall que deja el instalador en
+`/var/log/installer/autoinstall-user-data`. La clave de Landscape queda en
+`/etc/landscape/client.conf`, legible solo por root.
