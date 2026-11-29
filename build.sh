@@ -12,6 +12,12 @@ for v in "${vars[@]}"; do
   # un .env guardado en Windows deja un \r al final de cada valor
   printf -v "$v" '%s' "${!v%$'\r'}"
   [[ -n "${!v:-}" ]] || { echo "Falta la variable $v (ver .env.example)" >&2; exit 1; }
+  # rechaza los valores de ejemplo de .env.example que quedaron sin cambiar
+  # shellcheck disable=SC2016  # '$6$...' es literal, no una variable
+  case "$(printf '%s' "${!v}" | tr '[:upper:]' '[:lower:]')" in
+    cambiar|'$6$...')
+      echo "$v sigue con el valor de ejemplo de .env.example ('${!v}'): completalo en .env" >&2; exit 1 ;;
+  esac
 done
 [[ $SRV_HOSTNAME =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] \
   || { echo "SRV_HOSTNAME solo puede tener a-z, 0-9 y guiones (sin guion al inicio o final, max 63)" >&2; exit 1; }

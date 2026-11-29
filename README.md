@@ -32,7 +32,18 @@ apenas tenga conexión (cable o WiFi).
    sudo cryptsetup luksChangeKey /dev/nvme0n1p3
    ```
 
-8. Cuando el equipo aparezca en Landscape, aceptarlo si hace falta y correr
+8. El registro en Landscape ocurre solo, pero únicamente cuando la notebook
+   tiene red: el servicio `landscape-enroll` corre `landscape-config --silent`
+   con los valores de `/etc/landscape/client.conf` y, si falla (por ejemplo,
+   sin conexión), reintenta cada 60 s indefinidamente. Una vez registrada ya no
+   vuelve a correr. Para verificarlo:
+
+   ```bash
+   sudo landscape-config --is-registered; echo $?   # 0 = registrada
+   systemctl status landscape-enroll
+   ```
+
+9. Cuando el equipo aparezca en Landscape, aceptarlo si hace falta y correr
    `pro attach` desde Landscape como script (usuario `root`):
 
    ```bash

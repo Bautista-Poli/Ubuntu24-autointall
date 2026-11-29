@@ -40,6 +40,30 @@ autoinstall:
       chmod 600 /target/etc/landscape/client.conf
       printf 'RUN=1\n' > /target/etc/default/landscape-client
     - curtin in-target -- systemctl enable landscape-client
+    # landscape-client 24.x no arranca si el equipo no esta registrado
+    # (ExecCondition en su unit). Este servicio corre landscape-config --silent
+    # con los valores de client.conf y reintenta cada 60 s hasta que haya red.
+    # No contiene secretos.
+    - |
+      set -e
+      cat > /target/etc/systemd/system/landscape-enroll.service <<'EOF'
+      [Unit]
+      Description=Registrar el equipo en Landscape
+      After=network-online.target
+      Wants=network-online.target
+      StartLimitIntervalSec=0
+
+      [Service]
+      Type=oneshot
+      ExecCondition=/bin/sh -c '! /usr/bin/landscape-config --is-registered'
+      ExecStart=/usr/bin/landscape-config --silent
+      Restart=on-failure
+      RestartSec=60
+
+      [Install]
+      WantedBy=multi-user.target
+      EOF
+      curtin in-target -- systemctl enable landscape-enroll.service
     # En el primer arranque borra la copia del autoinstall (tiene la passphrase LUKS)
     # y se deshabilita. No contiene secretos.
     - |
